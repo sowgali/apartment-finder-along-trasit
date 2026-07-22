@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Transit Apartment Finder</title>
+  <style>
+    :root { --bg:#0f1420; --panel:#171e2e; --line:#26304a; --fg:#e8edf7; --muted:#8a97b2; --accent:#4f8cff; --good:#2ecc71; --warn:#f1c40f; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+    header { padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap; }
+    header h1 { font-size:16px; margin:0 12px 0 0; white-space:nowrap; }
+    .field { display:flex; flex-direction:column; gap:3px; }
+    .field label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+    .field input[type=text]{ width:340px; }
+    input, button, select { background:#0c1120; color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+    input[type=range]{ padding:0; width:160px; }
+    button.primary { background:var(--accent); border-color:var(--accent); color:#fff; cursor:pointer; font-weight:600; }
+    button.primary:disabled { opacity:.5; cursor:default; }
+    .val { color:var(--accent); font-weight:600; }
+    #layout { display:flex; height:calc(100vh - 66px); }
+    #map { flex:1 1 55%; min-width:280px; }
+    #side { flex:1 1 45%; overflow:auto; border-left:1px solid var(--line); background:var(--bg); }
+    #status { padding:10px 14px; color:var(--muted); }
+    table { width:100%; border-collapse:collapse; }
+    th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+    th { position:sticky; top:0; background:var(--panel); cursor:pointer; user-select:none; font-size:12px; color:var(--muted); }
+    th:hover { color:var(--fg); }
+    tr.apt:hover { background:#141b2b; cursor:pointer; }
+    tr.sel { background:#1b2742; }
+    .lines span { display:inline-block; background:#23304d; border-radius:6px; padding:1px 6px; margin:1px 2px 1px 0; font-size:11px; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .filters { display:flex; gap:8px; padding:8px 10px; flex-wrap:wrap; align-items:center; }
+    .filters input, .filters select { padding:5px 8px; }
+    select.status { width:100%; }
+    .st-contacted { color:var(--good); } .st-toured{ color:var(--warn);} .st-skip{ color:var(--muted); text-decoration:line-through;}
+    .agencies { display:flex; gap:8px; flex-wrap:wrap; padding-top:2px; }
+    .agencies label { display:flex; align-items:center; gap:4px; background:#0c1120; border:1px solid var(--line); border-radius:8px; padding:5px 9px; cursor:pointer; font-size:13px; }
+    .agencies label:has(input:checked) { border-color:var(--accent); color:var(--accent); }
+    .agencies input { width:auto; }
+    .loadc { color:var(--accent); cursor:pointer; }
+    .loadc:hover { text-decoration:underline; }
+    .muted { color:var(--muted); }
+    .pill { font-size:11px; color:var(--muted); }
+    textarea.note { width:100%; height:34px; resize:vertical; background:#0c1120; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 6px; font:inherit; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🚇 Transit Apartment Finder</h1>
+    <div class="field">
+      <label>Work address</label>
+      <input id="address" type="text" placeholder="e.g. 350 5th Ave, New York, NY" />
+    </div>
+    <div class="field">
+      <label>Max walk: <span class="val" id="walkVal">10</span> min</label>
+      <input id="walk" type="range" min="3" max="20" step="1" value="10" />
+    </div>
+    <div class="field">
+      <label>Max commute: <span class="val" id="commuteVal">45</span> min</label>
+      <input id="commute" type="range" min="15" max="120" step="5" value="45" />
+    </div>
+    <div class="field">
+      <label>Transit</label>
+      <div id="agencies" class="agencies"></div>
+    </div>
+    <div class="field">
+      <label><input id="verify" type="checkbox" style="width:auto"/> Verify each commute</label>
+      <span class="pill">off = faster/cheaper estimate</span>
+    </div>
+    <button id="go" class="primary">Find apartments</button>
+  </header>
+
+  <div id="layout">
+    <div id="map"></div>
+    <div id="side">
+      <div id="status">Enter your work address and click <b>Find apartments</b>.</div>
+      <div class="filters" id="filters" hidden>
+        <input id="fText" type="text" placeholder="filter name/address…" />
+        <select id="fStatus">
+          <option value="">any status</option>
+          <option value="">— none —</option>
+          <option value="contacted">contacted</option>
+          <option value="toured">toured</option>
+          <option value="skip">skip</option>
+        </select>
+        <span class="pill" id="count"></span>
+      </div>
+      <table id="tbl" hidden>
+        <thead>
+          <tr>
+            <th data-k="name">Place</th>
+            <th data-k="commuteMin" class="num">Commute</th>
+            <th data-k="walkMin" class="num">Walk</th>
+            <th data-k="station">Station / lines</th>
+            <th data-k="rating" class="num">Rating</th>
+            <th>Contact</th>
+            <th>Status / notes</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

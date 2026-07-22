@@ -216,3 +216,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Transit Apartment Finder: downloaded GTFS feeds + local cache DB
+app/data/feeds/
+app/data/*.sqlite
+app/data/*.sqlite-*
